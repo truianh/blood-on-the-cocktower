@@ -3827,7 +3827,7 @@
     lastFailedNomination=data.lastFailedNomination && typeof data.lastFailedNomination==='object' && typeof data.lastFailedNomination.name==='string'
       ? {name:data.lastFailedNomination.name.slice(0,48),seat:clampInt(data.lastFailedNomination.seat,1,MAX_PLAYERS,1)} : null;
     selectedNominatorIndex=Object.prototype.hasOwnProperty.call(data,'selectedNominatorIndex')?clampInt(data.selectedNominatorIndex,-1,MAX_PLAYERS-1,-1):-1;
-    if (selectedNominatorIndex>=players.length || (selectedNominatorIndex>=0 && (effectiveStatus(players[selectedNominatorIndex])!=='alive' || (players[selectedNominatorIndex].nominatedToday && nominationMode==='idle') || selectedNominatorIndex===currentVoteIndex))) selectedNominatorIndex=-1;
+    if (selectedNominatorIndex>=players.length || (selectedNominatorIndex>=0 && (effectiveStatus(players[selectedNominatorIndex])!=='alive' || (players[selectedNominatorIndex].nominatedToday && nominationMode==='idle')))) selectedNominatorIndex=-1;
     if(nominationMode==='confirmed' && (selectedNominatorIndex<0 || !players[currentVoteIndex]?.accusedToday)) nominationMode='idle';
     if (data.lastDaySnapshot && typeof data.lastDaySnapshot === 'object') {
       const snap=data.lastDaySnapshot;
@@ -3968,13 +3968,13 @@
     }
     const placeholder=document.createElement('option'); placeholder.value=''; placeholder.textContent='— Choose an unaccused player —'; select.append(placeholder);
     players.forEach((p,i)=>{
-      if (p.accusedToday || i===selectedNominatorIndex) return;
+      if (p.accusedToday) return;
       const life=effectiveStatus(p);
       const lifeLabel=(life==='dead-vote'||life==='dead-spent') ? ` · ${STATUS[life].label}` : ''; 
       const opt=document.createElement('option'); opt.value=String(i); opt.textContent=`Seat ${String(i+1).padStart(2,'0')} · ${p.name}${lifeLabel}`; select.append(opt);
     });
     // A started vote remains on the display card, but the target is no longer a future dropdown option.
-    const selectedIsEligible=voteIndex>=0 && players[voteIndex] && !players[voteIndex].accusedToday && voteIndex!==selectedNominatorIndex;
+    const selectedIsEligible=voteIndex>=0 && players[voteIndex] && !players[voteIndex].accusedToday;
     select.value=selectedIsEligible?String(voteIndex):'';
     select.disabled=false;
   }
@@ -3992,11 +3992,11 @@
     placeholder.textContent=frozen?'— Nominations resume at dawn —':'— Select a living nominator —'; select.append(placeholder);
     if (!frozen) {
       players.forEach((p,i)=>{
-        if (effectiveStatus(p)!=='alive' || p.nominatedToday || i===currentVoteIndex) return;
+        if (effectiveStatus(p)!=='alive' || p.nominatedToday) return;
         const opt=document.createElement('option'); opt.value=String(i); opt.textContent=`Seat ${String(i+1).padStart(2,'0')} · ${p.name}`; select.append(opt);
       });
     }
-    const valid=nominatorIndex>=0 && players[nominatorIndex] && effectiveStatus(players[nominatorIndex])==='alive' && !players[nominatorIndex].nominatedToday && nominatorIndex!==currentVoteIndex && !frozen;
+    const valid=nominatorIndex>=0 && players[nominatorIndex] && effectiveStatus(players[nominatorIndex])==='alive' && !players[nominatorIndex].nominatedToday && !frozen;
     select.value=valid?String(nominatorIndex):'';
     select.disabled=frozen;
     if (!valid && !frozen) selectedNominatorIndex=-1;
@@ -4010,7 +4010,7 @@
   function nominationSelectionsValid() {
     const target=currentVoteIndex>=0?players[currentVoteIndex]:null;
     const nominator=selectedNominatorIndex>=0?players[selectedNominatorIndex]:null;
-    return Boolean(phase==='Day' && nominationMode==='idle' && target && !target.accusedToday && nominator && effectiveStatus(nominator)==='alive' && !nominator.nominatedToday && currentVoteIndex!==selectedNominatorIndex);
+    return Boolean(phase==='Day' && nominationMode==='idle' && target && !target.accusedToday && nominator && effectiveStatus(nominator)==='alive' && !nominator.nominatedToday); // Self-nominations are permitted by Clocktower rules.
   }
   function cancelPendingNomination() {
     stopVoteTurnArrow();
@@ -4995,11 +4995,10 @@
     if (e.target.value==='') currentVoteIndex=-1;
     else {
       const index=Number(e.target.value);
-      currentVoteIndex=Number.isInteger(index) && players[index] && !players[index].accusedToday && index!==selectedNominatorIndex ? index : -1;
+      currentVoteIndex=Number.isInteger(index) && players[index] && !players[index].accusedToday ? index : -1;
       if(currentVoteIndex>=0) lastFailedNomination=null;
     }
     if(!isActiveVote()) currentVoteTally=0;
-    if(selectedNominatorIndex===currentVoteIndex) selectedNominatorIndex=-1;
     renderAll(); save();
   });
   $('nominatorSelect').addEventListener('change',e=>{
@@ -5007,7 +5006,7 @@
     if(e.target.value==='') selectedNominatorIndex=-1;
     else {
       const index=Number(e.target.value);
-      selectedNominatorIndex=Number.isInteger(index) && players[index] && effectiveStatus(players[index])==='alive' && !players[index].nominatedToday && index!==currentVoteIndex ? index : -1;
+      selectedNominatorIndex=Number.isInteger(index) && players[index] && effectiveStatus(players[index])==='alive' && !players[index].nominatedToday ? index : -1;
     }
     renderAll(); save();
   });
